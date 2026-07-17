@@ -6,13 +6,20 @@ const print = std.debug.print;
 const zig_maze_generator = @import("zig_maze_generator");
 
 // Grid
-const SEED: u32 = 777; // <--- SEED here
 const GRID_W: i32 = 20;
 const GRID_H: i32 = 20;
 
+// Raylib
+const WIN_W: i32 = 600;
+const WIN_H: i32 = 600;
+const CELL_W: i32 = WIN_W / GRID_W;
+const CELL_H: i32 = WIN_H / GRID_H;
+const WALL_W: i32 = 2;
+
 const Cell = struct {
+    id: u32 = 0,
     visited: bool = false,
-    walls: Walls
+    walls: Walls,
 };
 
 const Walls = struct {
@@ -45,10 +52,12 @@ fn getValidNeighbors(x: usize, y: usize, alloc: std.mem.Allocator) ![]u8 {
 }
 
 pub fn main(init: std.process.Init) !void {
+    const io = init.io;
     const alloc = init.gpa;
 
     // Random
-    var prng = std.Random.DefaultPrng.init(@as(u64, SEED));
+    const seed: u64 = @intCast(std.Io.Clock.real.now(io).toMicroseconds());
+    var prng = std.Random.DefaultPrng.init(seed);
     const random = prng.random();
 
     var grid: [GRID_H][GRID_W]Cell = undefined;
@@ -63,10 +72,13 @@ pub fn main(init: std.process.Init) !void {
 
     var coordX: usize = 0;
     var coordY: usize = 0;
+    var cellId: u32 = 1;
     var currentCell = &grid[coordY][coordX];
 
     currentCell.visited = true;
+    currentCell.id = cellId; 
     visitedCells += 1;
+    cellId += 1;
 
     while (visitedCells != (GRID_W * GRID_H)) {
         // Pick a random neighbor
@@ -83,33 +95,76 @@ pub fn main(init: std.process.Init) !void {
         
         if (!neighborCell.visited) {
             if (pick == 1) {
-                // currentCell.walls.top = false;
                 neighborCell.walls.bottom = false;
-            }
-            else if (pick == 2) {
+            } else if (pick == 2) {
                 currentCell.walls.bottom = false;
-                // neighborCell.walls.top = false;
-            }
-            else if (pick == 3) {
-                // currentCell.walls.left = false;
+            } else if (pick == 3) {
                 neighborCell.walls.right = false;
-            }
-            else if (pick == 4) {
+            } else if (pick == 4) {
                 currentCell.walls.right = false;
-                // neighborCell.walls.left = false;
             }
 
             neighborCell.visited = true;
+            neighborCell.id = cellId;
             visitedCells += 1;
+            cellId += 1;
         }
 
         currentCell = neighborCell;
     }
 
-    try renderMaze(grid);
+    try renderMazeInTerminal(grid);
+    try renderMazeInRaylib(grid);
 }
 
-fn renderMaze(grid: [GRID_H][GRID_W]Cell) !void {
+fn renderMazeInRaylib(grid: [GRID_H][GRID_W]Cell) !void {
+    rl.initWindow(WIN_W, WIN_H, "zig maze generator");
+    defer rl.closeWindow();
+
+    // TODO
+    // var currentId: usize = 0;
+
+    rl.setTargetFPS(60);
+
+    while(!rl.windowShouldClose()) {
+        rl.beginDrawing();
+        defer rl.endDrawing();
+
+        rl.clearBackground(rl.Color.white);
+
+        var cell = grid[0][0];
+        for (0..GRID_H) |row| {
+            for (0..GRID_W) |col| {
+                // currentId += 1;
+                cell = grid[row][col];
+                if (cell.walls.bottom) {
+                    rl.drawRectangleRec(
+                        rl.Rectangle.init(
+                            @as(f32, @floatFromInt(col)) * CELL_W,
+                            @as(f32, @floatFromInt(row)) * CELL_H + CELL_H - WALL_W,
+                            CELL_W,
+                            WALL_W,
+                        ),
+                        rl.Color.black
+                    );
+                }
+                if (cell.walls.right) {
+                    rl.drawRectangleRec(
+                        rl.Rectangle.init(
+                            @as(f32, @floatFromInt(col)) * CELL_W + CELL_W - WALL_W,
+                            @as(f32, @floatFromInt(row)) * CELL_H,
+                            WALL_W,
+                            CELL_H,
+                        ),
+                        rl.Color.black
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn renderMazeInTerminal(grid: [GRID_H][GRID_W]Cell) !void {
     var cell = grid[0][0];
     for (0..GRID_W) |_| {
         print("+---", .{});
