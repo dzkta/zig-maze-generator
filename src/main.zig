@@ -5,23 +5,8 @@ const print = std.debug.print;
 
 const zig_maze_generator = @import("zig_maze_generator");
 
-// Main
-const WIN_W: i32 = 600;
-const WIN_H: i32 = 600;
-const TITLE = "zig maze generator";
-const FPS = 60;
-
-// Cell
-const CELL_SIZE = rl.Vector2.init(30, 30);
-const PATH_COLOR = rl.Color.init(255, 255, 255, 255);
-const WALL_COLOR = rl.Color.init(0, 0, 0, 255);
-const CURRENT_CELL = rl.Color.init(255, 0, 0, 255);
-
 // Grid
-// TODO
-// const GRID_W = WIN_W / CELL_SIZE.x;
-// const GRID_H = WIN_H / CELL_SIZE.y;
-const SEED: u32 = 123321;
+const SEED: u32 = 777; // <--- SEED here
 const GRID_W: i32 = 20;
 const GRID_H: i32 = 20;
 
@@ -63,7 +48,7 @@ pub fn main(init: std.process.Init) !void {
     const alloc = init.gpa;
 
     // Random
-    var prng = std.Random.DefaultPrng.init(@as(u64, SEED)); // not random ):
+    var prng = std.Random.DefaultPrng.init(@as(u64, SEED));
     const random = prng.random();
 
     var grid: [GRID_H][GRID_W]Cell = undefined;
@@ -98,20 +83,20 @@ pub fn main(init: std.process.Init) !void {
         
         if (!neighborCell.visited) {
             if (pick == 1) {
-                currentCell.walls.top = false;
+                // currentCell.walls.top = false;
                 neighborCell.walls.bottom = false;
             }
             else if (pick == 2) {
                 currentCell.walls.bottom = false;
-                neighborCell.walls.top = false;
+                // neighborCell.walls.top = false;
             }
             else if (pick == 3) {
-                currentCell.walls.left = false;
+                // currentCell.walls.left = false;
                 neighborCell.walls.right = false;
             }
             else if (pick == 4) {
                 currentCell.walls.right = false;
-                neighborCell.walls.left = false;
+                // neighborCell.walls.left = false;
             }
 
             neighborCell.visited = true;
@@ -121,41 +106,39 @@ pub fn main(init: std.process.Init) !void {
         currentCell = neighborCell;
     }
 
+    try renderMaze(grid);
+}
+
+fn renderMaze(grid: [GRID_H][GRID_W]Cell) !void {
     var cell = grid[0][0];
+    for (0..GRID_W) |_| {
+        print("+---", .{});
+    }
+    print("+", .{});
     for (0..GRID_H) |row| {
-        for (0..GRID_W) |col| {
-            cell = grid[row][col];
-            if (!cell.walls.left and cell.walls.right) {
-                print("- +  ", .{});
-            }
-            else if (!cell.walls.right and cell.walls.left) {
-                print("  + -", .{});
-            }
-            else if (!cell.walls.left and !cell.walls.right) {
-                print("- + -", .{});
-            }
-            else {
-                print("  +  ", .{});
-            }
-        }
-        print("\n", .{});
-        if (row < GRID_H - 1) {
+        for (0..2) |step| {
+            print("\n", .{});
             for (0..GRID_W) |col| {
-                const nextCell = grid[row + 1][col];
-                if (!cell.walls.bottom and nextCell.walls.top) {
-                    print("  '  ", .{});
+                cell = grid[row][col];
+                if (step == 0) {
+                    if (col == 0) print("|", .{});
+                    if (cell.walls.right) {
+                        print("   |", .{});
+                    }
+                    else {
+                        print("    ", .{});
+                    }
                 }
-                else if (cell.walls.bottom and !nextCell.walls.top) {
-                    print("  .  ", .{});
-                }
-                else if (!cell.walls.bottom and !nextCell.walls.top) {
-                    print("  |  ", .{});
-                }
-                else {
-                    print("     ", .{});
+                else if (step == 1) {
+                    if (col == 0) print("+", .{});
+                    if (cell.walls.bottom) {
+                        print("---+", .{});
+                    }
+                    else {
+                        print("   +", .{});
+                    }
                 }
             }
         }
-        print("\n", .{});
     }
 }
